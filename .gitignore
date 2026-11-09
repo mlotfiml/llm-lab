@@ -1,0 +1,23 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+
+# Data, checkpoints, and experiment output
+/data/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+/experiments/*
+!/experiments/.gitkeep
+runs/
+events.out.tfevents.*

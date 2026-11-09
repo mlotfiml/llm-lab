@@ -1,0 +1,49 @@
+[project]
+name = "llmlab"
+version = "0.1.0"
+description = "A learning project for building and exploring language models."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "matplotlib",
+    "numpy",
+    "pyyaml",
+    "tensorboard",
+    "tiktoken",
+    "torch",
+    "tqdm",
+]
+
+[dependency-groups]
+dev = ["pre-commit", "pytest", "ruff"]
+hf = ["datasets", "huggingface-hub", "safetensors", "tokenizers", "transformers"]
+finetune = ["accelerate", "bitsandbytes", "peft", "trl"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+default-groups = ["dev", "hf", "finetune"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+markers = [
+    "gpu: requires a CUDA-capable GPU",
+    "slow: takes a long time to run",
+]
