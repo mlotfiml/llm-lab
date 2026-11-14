@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "A learning project for building and exploring language models."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "jaxtyping>=0.3.11",
     "matplotlib",
     "numpy",
     "pyyaml",
