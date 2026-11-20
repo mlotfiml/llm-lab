@@ -4,20 +4,29 @@ version = "0.1.0"
 description = "A learning project for building and exploring language models."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "jaxtyping>=0.3.11",
-    "matplotlib",
-    "numpy",
-    "pyyaml",
-    "tensorboard",
-    "tiktoken",
-    "torch",
-    "tqdm",
+    "jaxtyping==0.3.11",
+    "matplotlib==3.11.2",
+    "numpy==2.5.4",
+    "pydantic==2.14.3",
+    "pyyaml==6.0.3",
+    "structlog==26.1.0",
+    "tensorboard==2.21.0",
+    "tiktoken==0.14.0",
+    "torch==2.11.0+cu128; sys_platform == 'linux'",
+    "torch==2.15.0; sys_platform != 'linux'",
+    "tqdm==4.70.1",
 ]
 
 [dependency-groups]
-dev = ["pre-commit", "pytest", "ruff"]
-hf = ["datasets", "huggingface-hub", "safetensors", "tokenizers", "transformers"]
-finetune = ["accelerate", "bitsandbytes", "peft", "trl"]
+dev = ["pre-commit==4.7.0", "pytest==9.2.0", "ruff==0.17.4"]
+hf = [
+    "datasets==5.1.0",
+    "huggingface-hub==2.4.0",
+    "safetensors==0.8.0",
+    "tokenizers==0.23.3",
+    "transformers==5.22.2",
+]
+finetune = ["accelerate==1.15.0", "bitsandbytes==0.50.2", "peft==0.21.2", "trl==1.17.1"]
 
 [build-system]
 requires = ["hatchling"]
