@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from typing import Literal, Self
 
@@ -68,15 +67,11 @@ class CharacterTokenizer:
 
     @classmethod
     def from_json(cls, path: Path) -> Self:
-        with open(path) as f:
-            raw_json = json.load(f)
-
-        settings = SerializedTokenizer.model_validate(raw_json)
+        settings = SerializedTokenizer.model_validate_json(path.read_text(encoding="utf-8"))
         return cls.from_serialized(settings)
 
     def to_json(self, path: Path) -> None:
         chars, _, _ = self._require_fitted()
         settings = SerializedTokenizer(tokenizer_type="character", vocabulary=chars)
 
-        with open(path, "w") as f:
-            json.dump(settings.model_dump(), f)
+        path.write_text(settings.model_dump_json(indent=2), encoding="utf-8")

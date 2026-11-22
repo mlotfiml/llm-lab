@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from llmlab.data.prepare import (
+    CorpusMetadata,
     TokenIdPrecision,
     _get_required_precision,
     _save_tokenized_to_file,
@@ -40,3 +41,20 @@ def test_save_tokenized_to_file_uses_requested_precision(
     _save_tokenized_to_file(file_path, token_ids, precision)
 
     assert np.fromfile(file_path, dtype=precision).tolist() == token_ids
+
+
+def test_corpus_metadata_json_round_trip(tmp_path: Path) -> None:
+    """Preserve loader-relevant metadata in a portable JSON representation."""
+    path = tmp_path / "metadata.json"
+    metadata = CorpusMetadata(
+        train_token_count=10,
+        val_token_count=4,
+        token_id_dtype="uint16",
+        train_file="train.bin",
+        val_file="val.bin",
+        tokenizer_file="tokenizer.json",
+    )
+
+    metadata.to_json(path)
+
+    assert CorpusMetadata.from_json(path) == metadata

@@ -1,13 +1,50 @@
 from pathlib import Path
+from typing import Literal, Self
 
 import numpy as np
+from pydantic import BaseModel
 
 from llmlab.data.char_tokenizer import CharacterTokenizer
 
 type TokenIdPrecision = type[np.uint16] | type[np.uint32] | type[np.uint64]
+type TokenIdDtype = Literal["uint16", "uint32", "uint64"]
+
+PRECISION_TO_DTYPE_NAME: dict[TokenIdPrecision, TokenIdDtype] = {
+    np.uint16: "uint16",
+    np.uint32: "uint32",
+    np.uint64: "uint64",
+}
+
+type Split = Literal["train", "val"]
+
+SPLITS: tuple[Split, ...] = ("train", "val")
 
 
-def prepare_data(corpus_path: str, train_pct: float, output_folder: Path | str):
+class CorpusMetadata(BaseModel):
+    train_token_count: int
+    val_token_count: int
+    token_id_dtype: TokenIdDtype
+    train_file: str
+    val_file: str
+    tokenizer_file: str
+
+    @classmethod
+    def from_json(cls, path: Path) -> Self:
+        return cls.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def to_json(self, path: Path) -> None:
+        path.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+
+    def file_for(self, split: Split) -> str:
+        if split == "train":
+            return self.train_file
+        elif split == "val":
+            return self.val_file
+        else:
+            raise ValueError(f"Split can only be train or val. Passed: {split}.")
+
+
+def prepare_data(corpus_path: str, train_pct: float, output_folder: Path | str) -> None:
     if isinstance(output_folder, str):
         output_folder = Path(output_folder)
 
@@ -29,6 +66,16 @@ def prepare_data(corpus_path: str, train_pct: float, output_folder: Path | str):
     for subset_name, token_ids in (("train", train_tokens), ("val", val_tokens)):
         file_name = output_folder / f"{subset_name}.bin"
         _save_tokenized_to_file(file_name, token_ids, required_precision)
+
+    metadata = CorpusMetadata(
+        train_token_count=len(train_tokens),
+        val_token_count=len(val_tokens),
+        token_id_dtype=PRECISION_TO_DTYPE_NAME[required_precision],
+        train_file="train.bin",
+        val_file="val.bin",
+        tokenizer_file="tokenizer.json",
+    )
+    metadata.to_json(output_folder / "metadata.json")
 
     tokenizer.to_json(output_folder / "tokenizer.json")
 
