@@ -25,6 +25,7 @@ def _write_prepared_dataset(
         train_file=train_file.name,
         val_file=val_file.name,
         tokenizer_file="tokenizer.json",
+        vocab_size=64,
     ).to_json(metadata_path)
     return metadata_path
 
@@ -89,3 +90,13 @@ def test_loader_rejects_split_without_target_token(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="val split"):
         DataLoader(metadata_path, batch_size=1, block_size=4, seed=123)
+
+
+def test_loader_rejects_file_with_mismatched_metadata_count(metadata_path: Path) -> None:
+    """Metadata token counts must agree with the corresponding binary file."""
+    metadata = CorpusMetadata.from_json(metadata_path)
+    metadata.train_token_count += 1
+    metadata.to_json(metadata_path)
+
+    with pytest.raises(ValueError, match="train split token count does not match metadata"):
+        DataLoader(metadata_path, batch_size=3, block_size=4, seed=123)

@@ -27,6 +27,7 @@ class CorpusMetadata(BaseModel):
     train_file: str
     val_file: str
     tokenizer_file: str
+    vocab_size: int
 
     @classmethod
     def from_json(cls, path: Path) -> Self:
@@ -43,8 +44,18 @@ class CorpusMetadata(BaseModel):
         else:
             raise ValueError(f"Split can only be train or val. Passed: {split}.")
 
+    def token_count_for(self, split: Split) -> int:
+        if split == "train":
+            return self.train_token_count
+        elif split == "val":
+            return self.val_token_count
+        else:
+            raise ValueError(f"Split can only be train or val. Passed: {split}.")
 
-def prepare_data(corpus_path: str, train_pct: float, output_folder: Path | str) -> None:
+
+def prepare_data(
+    corpus_path: str, train_pct: float, output_folder: Path | str
+) -> tuple[Path, CorpusMetadata]:
     if isinstance(output_folder, str):
         output_folder = Path(output_folder)
 
@@ -74,10 +85,14 @@ def prepare_data(corpus_path: str, train_pct: float, output_folder: Path | str) 
         train_file="train.bin",
         val_file="val.bin",
         tokenizer_file="tokenizer.json",
+        vocab_size=tokenizer.vocab_size,
     )
-    metadata.to_json(output_folder / "metadata.json")
+    metadata_path = output_folder / "metadata.json"
+    metadata.to_json(metadata_path)
 
     tokenizer.to_json(output_folder / "tokenizer.json")
+
+    return metadata_path, metadata
 
 
 def _split_train_val(corpus: str, train_pct: float) -> tuple[str, str]:

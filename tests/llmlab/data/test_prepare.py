@@ -53,6 +53,7 @@ def test_corpus_metadata_json_round_trip(tmp_path: Path) -> None:
         train_file="train.bin",
         val_file="val.bin",
         tokenizer_file="tokenizer.json",
+        vocab_size=26,
     )
 
     metadata.to_json(path)

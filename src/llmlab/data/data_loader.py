@@ -33,6 +33,13 @@ class DataLoader:
 
             data = np.memmap(data_path, required_precision, mode="r")
 
+            expected_token_count = self.metadata.token_count_for(subset)
+            if len(data) != expected_token_count:
+                raise ValueError(
+                    f"{subset} split token count does not match metadata: "
+                    f"metadata={expected_token_count}, file={len(data)}."
+                )
+
             if len(data) <= self.block_size:
                 raise ValueError(
                     f"{subset} split must contain at least block_size + 1 tokens; "
