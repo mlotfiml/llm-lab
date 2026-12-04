@@ -33,7 +33,7 @@ llm-lab/
 ├── scripts/                   # thin CLI entry points (train, sample, benchmark)
 ├── experiments/               # one folder per run (git-ignored except .gitkeep)
 ├── src/llmlab/
-│   ├── config.py
+│   ├── config.py             # Pydantic run configuration models and YAML loading
 │   ├── generate.py
 │   ├── data/                  # tokenizer, prepare, loader
 │   ├── model/                 # norm, rope, attention, ffn, block, gpt, registry
@@ -63,7 +63,18 @@ Shapes in docstrings use: **B** batch size, **T** sequence length, **C** model (
 
 ### Configuration: `config.py`
 
-Dataclasses: `ModelConfig`, `TrainConfig`, `DataConfig`, loaded from YAML and validated. Every component choice is a string field so that experiments differ only by config.
+Pydantic models: `RunConfig` nests `ModelConfig`, `TrainConfig`, and `DataConfig`.
+Configurations are loaded from YAML and validated as one unit. Every component choice is a
+string field so that experiments differ only by config.
+
+`ModelConfig` owns architecture choices; `TrainConfig` owns optimization and execution
+settings; `DataConfig` owns the prepared-dataset location and batching settings. Cross-config
+validation enforces invariants such as `d_model % n_head == 0` and
+`data.block_size <= model.max_seq_len`.
+
+Prepared corpus metadata is the source of truth for `vocab_size`. Run setup injects that value
+into the model configuration or validates an explicitly configured expected value before model
+construction.
 
 `ModelConfig` fields (planned):
 

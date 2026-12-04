@@ -1,0 +1,88 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from llmlab.config import DataConfig, ModelConfig, RunConfig, TrainConfig
+
+
+def _valid_settings() -> dict[str, Any]:
+    """Return a minimally valid run configuration as YAML-compatible data."""
+    return {
+        "data": {
+            "corpus_path": "../data/input.txt",
+            "output_folder": "../prepared/tiny",
+            "train_pct": 0.9,
+            "seq_len": 32,
+        },
+        "model": {
+            "d_model": 64,
+            "n_head": 4,
+            "n_layer": 2,
+            "dropout": 0.1,
+            "max_seq_len": 64,
+        },
+        "train": {
+            "batch_size": 8,
+            "max_steps": 100,
+            "eval_interval": 50,
+            "eval_iters": 5,
+            "learning_rate": 1e-3,
+        },
+        "random_seed": 123,
+    }
+
+
+def test_model_config_rejects_dimension_not_divisible_by_head_count() -> None:
+    """Attention heads must divide the model width evenly."""
+    with pytest.raises(ValidationError, match="divisible"):
+        ModelConfig(
+            d_model=65,
+            n_head=4,
+            n_layer=2,
+            dropout=0.1,
+            max_seq_len=64,
+        )
+
+
+def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
+    """The loader sequence length cannot exceed learned-position capacity."""
+    with pytest.raises(ValidationError, match="Sampled sequence length"):
+        RunConfig(
+            data=DataConfig(
+                corpus_path=Path("data/input.txt"),
+                output_folder=Path("data/prepared"),
+                train_pct=0.9,
+                seq_len=65,
+            ),
+            model=ModelConfig(
+                d_model=64,
+                n_head=4,
+                n_layer=2,
+                dropout=0.1,
+                max_seq_len=64,
+            ),
+            train=TrainConfig(
+                batch_size=8,
+                max_steps=100,
+                eval_interval=50,
+                eval_iters=5,
+                learning_rate=1e-3,
+            ),
+            random_seed=123,
+        )
+
+
+def test_from_yaml_resolves_data_paths_relative_to_config_file(tmp_path: Path) -> None:
+    """Relative data paths are anchored to the directory containing the YAML file."""
+    config_dir = tmp_path / "configs"
+    config_dir.mkdir()
+    config_path = config_dir / "tiny.yaml"
+    config_path.write_text(yaml.safe_dump(_valid_settings()), encoding="utf-8")
+
+    config = RunConfig.from_yaml(config_path)
+
+    assert config.data.corpus_path.resolve() == tmp_path / "data" / "input.txt"
+    assert config.data.output_folder.resolve() == tmp_path / "prepared" / "tiny"
