@@ -4,38 +4,32 @@ import torch
 from torch import nn
 from torch.nn import functional as F  # noqa: N812
 
+from llmlab.config import RunConfig
 from llmlab.data.char_tokenizer import CharacterTokenizer
 from llmlab.data.data_loader import DataLoader
 from llmlab.data.prepare import SPLITS, Split, prepare_data
 
-# hyperparameters
-batch_size = 8  # how many independent sequences will we process in parallel?
-block_size = 32  # what is the maximum context length for predictions?
-max_iters = 2500
-eval_interval = 500
-learning_rate = 3e-4
-device = "cuda" if torch.cuda.is_available() else "cpu"
-eval_iters = 200
+run_config = RunConfig.from_yaml(Path("configs/tinyshakespeare-char.yaml"))
 
-n_embed = 64
-n_head = 4
-n_layer = 6
-dropout = 0.2
-
-corpus_path = "data/input.txt"
-output_folder = Path("data/20261125_testing")  # noqa: F821
-
-random_seed = 19880706
+if run_config.device == "auto":
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+else:
+    device = torch.device(run_config.device)
 
 # ------------
-torch.manual_seed(random_seed)
+torch.manual_seed(run_config.random_seed)
 metadata_path, corpus_metadata = prepare_data(
-    corpus_path=corpus_path, train_pct=0.9, output_folder=output_folder
+    corpus_path=str(run_config.data.corpus_path),
+    train_pct=run_config.data.train_pct,
+    output_folder=run_config.data.output_folder,
 )
 
 
 data_loader = DataLoader(
-    metadata_path, batch_size=batch_size, block_size=block_size, seed=random_seed
+    metadata_path,
+    batch_size=run_config.train.batch_size,
+    block_size=run_config.data.seq_len,
+    seed=run_config.random_seed,
 )
 
 
@@ -60,8 +54,8 @@ def estimate_loss():
     out = {}
     model.eval()
     for split in SPLITS:
-        losses = torch.zeros(eval_iters)
-        for k in range(eval_iters):
+        losses = torch.zeros(run_config.train.eval_iters)
+        for k in range(run_config.train.eval_iters):
             X, Y = get_batch(split)  # noqa: N806
             logits, loss = model(X, Y)
             losses[k] = loss.item()
@@ -77,13 +71,16 @@ class Head(nn.Module):
         super().__init__()
         self.head_size = head_size
 
-        self.key = nn.Linear(n_embed, head_size)
-        self.value = nn.Linear(n_embed, head_size)
-        self.query = nn.Linear(n_embed, head_size)
+        self.key = nn.Linear(run_config.model.d_model, head_size)
+        self.value = nn.Linear(run_config.model.d_model, head_size)
+        self.query = nn.Linear(run_config.model.d_model, head_size)
 
-        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.register_buffer(
+            "tril",
+            torch.tril(torch.ones(run_config.model.max_seq_len, run_config.model.max_seq_len)),
+        )
 
-        self.dropout = nn.Dropout(dropout)
+        self.dropout = nn.Dropout(run_config.model.dropout)
 
     def forward(self, x: torch.Tensor):
         _, T, _ = x.shape  # noqa: N806
@@ -91,7 +88,7 @@ class Head(nn.Module):
         k = self.key(x)
         q = self.query(x)
 
-        wei = (k @ q.transpose(-2, -1)) * self.head_size ** (
+        wei = (q @ k.transpose(-2, -1)) * self.head_size ** (
             -0.5
         )  # (B, T, C ) @ (B, C, T) -> B, T, T
         wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
@@ -111,7 +108,7 @@ class MultiHeadAttention(nn.Module):
         super().__init__()
         self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
         self.proj = nn.Linear(num_heads * head_size, num_heads * head_size)
-        self.dropout = nn.Dropout(dropout)
+        self.dropout = nn.Dropout(run_config.model.dropout)
 
     def forward(self, x):
         head_output = torch.cat([h(x) for h in self.heads], dim=-1)
@@ -126,7 +123,7 @@ class FeedForward(nn.Module):
             nn.Linear(n_embed, 4 * n_embed),
             nn.ReLU(),
             nn.Linear(4 * n_embed, n_embed),
-            nn.Dropout(dropout),
+            nn.Dropout(run_config.model.dropout),
         )
 
     def forward(self, x):
@@ -171,11 +168,20 @@ class BigramLanugageModel(nn.Module):
     def __init__(self) -> None:
         super().__init__()
         # each token directly reads off the logits for the next token from a lookup table
-        self.token_embedding_table = nn.Embedding(corpus_metadata.vocab_size, n_embed)
-        self.position_embedding_table = nn.Embedding(block_size, n_embed)
-        self.blocks = nn.Sequential(*[Block(n_embed, num_head=n_head) for _ in range(n_layer)])
-        self.ln_f = nn.LayerNorm(n_embed)
-        self.lm_head = nn.Linear(n_embed, corpus_metadata.vocab_size)
+        self.token_embedding_table = nn.Embedding(
+            corpus_metadata.vocab_size, run_config.model.d_model
+        )
+        self.position_embedding_table = nn.Embedding(
+            run_config.model.max_seq_len, run_config.model.d_model
+        )
+        self.blocks = nn.Sequential(
+            *[
+                Block(run_config.model.d_model, num_head=run_config.model.n_head)
+                for _ in range(run_config.model.n_layer)
+            ]
+        )
+        self.ln_f = nn.LayerNorm(run_config.model.d_model)
+        self.lm_head = nn.Linear(run_config.model.d_model, corpus_metadata.vocab_size)
         # better init, not covered in the original GPT video, but important, will cover
         # in followup video
         self.apply(self._init_weights)
@@ -211,7 +217,7 @@ class BigramLanugageModel(nn.Module):
 
     def generate(self, idx, max_new_tokens: int):
         for _ in range(max_new_tokens):
-            idx_cond = idx[:, -block_size:]
+            idx_cond = idx[:, -run_config.model.max_seq_len :]
             logits, loss = self(idx_cond)  # B, T, C
 
             logits = logits[:, -1, :]  # B, C
@@ -231,16 +237,16 @@ m = model.to(device)
 print("After model to device.")
 print_memory_alloc()
 
-optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+optimizer = torch.optim.AdamW(model.parameters(), lr=run_config.train.learning_rate)
 print("After ADAMW.")
 print_memory_alloc()
 
-for iter in range(max_iters):
+for iter in range(run_config.train.max_steps):
     if iter == 1:
         print("After 1 step training:.")
         print_memory_alloc()
 
-    if iter % eval_interval == 0:
+    if iter % run_config.train.eval_interval == 0:
         losses = estimate_loss()
         print(f"step {iter}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}")
 
@@ -251,7 +257,7 @@ for iter in range(max_iters):
     loss.backward()
     optimizer.step()
 
-tokenizer = CharacterTokenizer.from_json(output_folder / corpus_metadata.tokenizer_file)
+tokenizer = CharacterTokenizer.from_json(metadata_path.parent / corpus_metadata.tokenizer_file)
 # generate from the model
 context = torch.zeros((1, 1), dtype=torch.long, device=device)
 print(tokenizer.decode(m.generate(context, max_new_tokens=500)[0].tolist()))

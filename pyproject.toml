@@ -49,6 +49,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["N812"] # PyTorch convention: import torch.nn.functional as F
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
