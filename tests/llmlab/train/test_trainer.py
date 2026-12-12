@@ -1,0 +1,71 @@
+import pytest
+import torch
+from torch.optim import AdamW
+
+from llmlab.config import ModelConfig, TrainConfig
+from llmlab.model.gpt import GPT
+from llmlab.train.trainer import Trainer
+
+
+@pytest.fixture
+def model_config():
+    return ModelConfig(
+        d_model=8,
+        d_ff=32,
+        n_head=2,
+        n_layer=1,
+        dropout=0.0,
+        max_seq_len=4,
+        ffn="gelu_mlp",
+        vocab_size=8,
+    )
+
+
+@pytest.fixture
+def train_config():
+    return TrainConfig(
+        batch_size=1, max_steps=100, eval_interval=200, eval_iters=10, learning_rate=0.01
+    )
+
+
+@pytest.fixture
+def gpt(model_config):
+    return GPT(model_config)
+
+
+@pytest.fixture
+def training_data(model_config, train_config):
+    x = torch.randint(
+        low=0,
+        high=model_config.vocab_size,
+        size=(train_config.batch_size, model_config.max_seq_len),
+    )
+    y = torch.randint(
+        low=0,
+        high=model_config.vocab_size,
+        size=(train_config.batch_size, model_config.max_seq_len),
+    )
+
+    return x, y
+
+
+@pytest.fixture
+def data_loader(training_data):
+    class FakeDataLoader:
+        def get_batch(self, split):
+            return training_data
+
+    return FakeDataLoader()
+
+
+@pytest.mark.slow
+def test_one_batch_overfits(data_loader, train_config, gpt):
+    optimizer = AdamW(params=gpt.parameters(), lr=train_config.learning_rate)
+
+    trainer = Trainer(gpt, optimizer, data_loader, train_config, device="cpu")
+
+    loss_0 = trainer.evaluate()
+    trainer.train()
+    loss_1 = trainer.evaluate()
+
+    assert (loss_1["train"] / loss_0["train"]).item() < 0.01

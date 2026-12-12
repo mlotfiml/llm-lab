@@ -1,0 +1,83 @@
+import torch
+from torch.nn.functional import cross_entropy
+from torch.optim import Optimizer
+
+from llmlab.config import TrainConfig
+from llmlab.data.data_loader import DataLoader
+from llmlab.data.prepare import SPLITS, Split
+from llmlab.model.gpt import GPT
+
+
+class Trainer:
+    def __init__(
+        self,
+        model: GPT,
+        optimizer: Optimizer,
+        data_loader: DataLoader,
+        train_config: TrainConfig,
+        device: str,
+    ) -> None:
+        self.model = model
+        self.optimizer = optimizer
+        self.data_loader = data_loader
+        self.train_config = train_config
+        self.device = device
+
+    def _compute_loss(self, logits: torch.Tensor, targets: torch.Tensor, aux: dict) -> torch.Tensor:
+        batch_size, seq_len, vocab_size = logits.shape
+
+        if targets.shape != (batch_size, seq_len):
+            raise ValueError(
+                f"Targets and logits are not the correct shape. logits shape: "
+                f"{logits.shape}, targets shape: {targets.shape}"
+            )
+
+        loss = cross_entropy(logits.reshape(-1, vocab_size), targets.reshape(-1))
+
+        aux_loss = sum(
+            [loss_value for loss_name, loss_value in aux.items() if loss_name.endswith("_loss")]
+        )
+
+        return loss + aux_loss
+
+    def _train_step(self, x: torch.Tensor, y: torch.Tensor) -> None:
+        logits, aux = self.model(x)
+        loss = self._compute_loss(logits, y, aux=aux)
+        self.optimizer.zero_grad()
+
+        loss.backward()
+        self.optimizer.step()
+
+    @torch.no_grad
+    def evaluate(self) -> dict[Split, torch.Tensor]:
+        out = {}
+        was_training = self.model.training
+
+        self.model.eval()
+        for split in SPLITS:
+            losses = torch.zeros(self.train_config.eval_iters)
+            for k in range(self.train_config.eval_iters):
+                x, y = self.data_loader.get_batch(split)
+                x, y = x.to(self.device), y.to(self.device)
+                logits, aux = self.model(x)
+                loss = self._compute_loss(logits, targets=y, aux=aux)
+                losses[k] = loss.item()
+
+            out[split] = losses.mean()
+
+        self.model.train(was_training)
+
+        return out
+
+    def train(self) -> None:
+        self.model.train()
+        for iter in range(self.train_config.max_steps):
+            if iter % self.train_config.eval_interval == 0:
+                losses = self.evaluate()
+                print(
+                    f"step {iter}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}"
+                )
+
+            xb, yb = self.data_loader.get_batch("train")
+            xb, yb = xb.to(self.device), yb.to(self.device)
+            self._train_step(xb, yb)
