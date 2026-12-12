@@ -81,6 +81,7 @@ construction.
 | Field | Meaning | Values |
 |---|---|---|
 | `vocab_size`, `n_layer`, `n_head`, `d_model`, `max_seq_len` | size of the model | integers |
+| `d_ff` | intermediate width of the selected feed-forward network | positive integer |
 | `norm` | normalization type | `layernorm`, `rmsnorm` |
 | `pos` | positional encoding | `learned`, `rope` |
 | `ffn` | feed-forward type | `gelu_mlp`, `swiglu`, `moe` |

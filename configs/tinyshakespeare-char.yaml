@@ -7,10 +7,12 @@ data:
 
 model:
   d_model: 64
+  d_ff: 256
   n_head: 4
   n_layer: 6
   dropout: 0.2
   max_seq_len: 32
+  ffn: gelu_mlp
 
 train:
   batch_size: 8

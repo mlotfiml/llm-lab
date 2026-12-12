@@ -66,18 +66,18 @@ class Head(nn.Module):
 class MultiHeadAttention(nn.Module):
     """Causal self-attention heads in parallel, mapping ``(B, T, C)`` to itself."""
 
-    def __init__(self, num_head: int, d_model: int, max_seq_len: int, dropout: float) -> None:
+    def __init__(self, n_head: int, d_model: int, max_seq_len: int, dropout: float) -> None:
         super().__init__()
-        if d_model % num_head != 0:
+        if d_model % n_head != 0:
             raise ValueError(
                 f"Model hidden dimension should be divisible by n_head. "
                 f"d_model: {self.d_model}, n_head: {self.n_head}",
             )
-        head_size = d_model // num_head
+        head_size = d_model // n_head
         self.heads = nn.ModuleList(
-            [Head(head_size, d_model, max_seq_len, dropout) for _ in range(num_head)]
+            [Head(head_size, d_model, max_seq_len, dropout) for _ in range(n_head)]
         )
-        self.proj = nn.Linear(num_head * head_size, num_head * head_size)
+        self.proj = nn.Linear(n_head * head_size, n_head * head_size)
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

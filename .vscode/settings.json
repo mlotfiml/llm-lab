@@ -10,5 +10,6 @@
   "python.testing.pytestEnabled": true,
   "python.testing.pytestArgs": ["tests"],
   "python.testing.unittestEnabled": false,
-  "extensions.experimental.affinity": { "vscodevim.vim": 1 }
+  "extensions.experimental.affinity": { "vscodevim.vim": 1 },
+  "editor.rulers": [100]
 }

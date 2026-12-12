@@ -45,10 +45,10 @@ def test_gelu_behavior_is_correct(input_data: torch.Tensor):
     out_manual = module_layers[2](out_manual)
     out_manual = module_layers[3](out_manual)
 
-    assert torch.allclose(out_module, out_manual)
+    torch.testing.assert_close(out_module, out_manual)
 
 
-def test_swigluj_behavior_is_correct(input_data: torch.Tensor):
+def test_swiglu_behavior_is_correct(input_data: torch.Tensor):
     module = SwiGLUMLP(d_model=d_model, d_ff=96, dropout=0.1)
 
     module.eval()
@@ -59,7 +59,7 @@ def test_swigluj_behavior_is_correct(input_data: torch.Tensor):
     values = module.value(input_data)
     down = module.down(weights * values)
 
-    assert torch.allclose(out_module, down)
+    torch.testing.assert_close(out_module, down)
 
 
 @pytest.mark.parametrize(("module_class", "d_ff"), [(GeluMLP, 128), (SwiGLUMLP, 96)])

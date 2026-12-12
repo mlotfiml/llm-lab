@@ -1,6 +1,10 @@
+from collections.abc import Callable
+
 import torch
 from torch import nn
 from torch.nn.functional import silu
+
+from llmlab.config import FFNType, ModelConfig
 
 
 class GeluMLP(nn.Module):
@@ -32,3 +36,29 @@ class SwiGLUMLP(nn.Module):
 
         down = self.down(weights * values)
         return self.dropout(down), {}
+
+
+def build_gelu_mlp(model_config: ModelConfig) -> GeluMLP:
+    return GeluMLP(
+        d_model=model_config.d_model, d_ff=model_config.d_ff, dropout=model_config.dropout
+    )
+
+
+def build_swiglu_mlp(model_config: ModelConfig) -> SwiGLUMLP:
+    return SwiGLUMLP(
+        d_model=model_config.d_model, d_ff=model_config.d_ff, dropout=model_config.dropout
+    )
+
+
+FFN_REGISTRY: dict[
+    FFNType,
+    Callable[
+        [
+            ModelConfig,
+        ],
+        nn.Module,
+    ],
+] = {
+    "gelu_mlp": build_gelu_mlp,
+    "swiglu": build_swiglu_mlp,
+}

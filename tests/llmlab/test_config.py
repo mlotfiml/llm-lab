@@ -19,10 +19,12 @@ def _valid_settings() -> dict[str, Any]:
         },
         "model": {
             "d_model": 64,
+            "d_ff": 256,
             "n_head": 4,
             "n_layer": 2,
             "dropout": 0.1,
             "max_seq_len": 64,
+            "ffn": "gelu_mlp",
         },
         "train": {
             "batch_size": 8,
@@ -40,10 +42,12 @@ def test_model_config_rejects_dimension_not_divisible_by_head_count() -> None:
     with pytest.raises(ValidationError, match="divisible"):
         ModelConfig(
             d_model=65,
+            d_ff=256,
             n_head=4,
             n_layer=2,
             dropout=0.1,
             max_seq_len=64,
+            ffn="gelu_mlp",
         )
 
 
@@ -59,10 +63,12 @@ def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
             ),
             model=ModelConfig(
                 d_model=64,
+                d_ff=256,
                 n_head=4,
                 n_layer=2,
                 dropout=0.1,
                 max_seq_len=64,
+                ffn="gelu_mlp",
             ),
             train=TrainConfig(
                 batch_size=8,
