@@ -23,7 +23,9 @@ class Trainer:
         self.train_config = train_config
         self.device = device
 
-    def _compute_loss(self, logits: torch.Tensor, targets: torch.Tensor, aux: dict) -> torch.Tensor:
+    def _compute_loss(
+        self, logits: torch.Tensor, targets: torch.Tensor, aux: dict
+    ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         batch_size, seq_len, vocab_size = logits.shape
 
         if targets.shape != (batch_size, seq_len):
@@ -34,19 +36,28 @@ class Trainer:
 
         loss = cross_entropy(logits.reshape(-1, vocab_size), targets.reshape(-1))
 
-        aux_loss = sum(
-            [loss_value for loss_name, loss_value in aux.items() if loss_name.endswith("_loss")]
-        )
+        metrics = {
+            loss_name: loss_value
+            for loss_name, loss_value in aux.items()
+            if loss_name.endswith("_loss")
+        }
+        aux_loss = sum([loss_value for loss_value in metrics.values()])
 
-        return loss + aux_loss
+        metrics["crossentropy_loss"] = loss
+        metrics["loss"] = loss + aux_loss
+        metrics = {loss_name: loss_value.detach() for loss_name, loss_value in metrics.items()}
 
-    def _train_step(self, x: torch.Tensor, y: torch.Tensor) -> None:
+        return loss + aux_loss, metrics
+
+    def _train_step(self, x: torch.Tensor, y: torch.Tensor) -> dict[str, torch.Tensor]:
         logits, aux = self.model(x)
-        loss = self._compute_loss(logits, y, aux=aux)
+        loss, metrics = self._compute_loss(logits, y, aux=aux)
+
         self.optimizer.zero_grad()
 
         loss.backward()
         self.optimizer.step()
+        return metrics
 
     @torch.no_grad
     def evaluate(self) -> dict[Split, torch.Tensor]:
@@ -60,7 +71,7 @@ class Trainer:
                 x, y = self.data_loader.get_batch(split)
                 x, y = x.to(self.device), y.to(self.device)
                 logits, aux = self.model(x)
-                loss = self._compute_loss(logits, targets=y, aux=aux)
+                loss, metrics = self._compute_loss(logits, targets=y, aux=aux)
                 losses[k] = loss.item()
 
             out[split] = losses.mean()
