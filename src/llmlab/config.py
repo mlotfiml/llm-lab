@@ -10,6 +10,8 @@ RELATIVE_FOLDER_FIELDS = {"data": ("corpus_path", "output_folder")}
 
 FFNType = Literal["gelu_mlp", "swiglu"]
 
+ATTNType = Literal["naive", "fused", "pytorch"]
+
 
 class DataConfig(BaseModel):
     corpus_path: Path  # can we have Path in a basemodel?
@@ -42,6 +44,7 @@ class ModelConfig(BaseModel):
     max_seq_len: int = Field(gt=0)
     ffn: FFNType = Field(description="Which type of feedforward network to use. ")
     vocab_size: int = Field(gt=0)
+    attention_type: ATTNType = Field(description="Which attention implementation should we use?")
 
     @model_validator(mode="after")
     def model_dimension_divisible_by_n_head(self) -> Self:

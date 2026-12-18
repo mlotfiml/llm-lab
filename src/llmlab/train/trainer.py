@@ -1,3 +1,4 @@
+import structlog
 import torch
 from torch.nn.functional import cross_entropy
 from torch.optim import Optimizer
@@ -7,6 +8,8 @@ from llmlab.data.data_loader import DataLoader
 from llmlab.data.prepare import SPLITS, Split
 from llmlab.model.gpt import GPT
 
+logger = structlog.get_logger(__name__)
+
 
 class Trainer:
     def __init__(
@@ -15,7 +18,7 @@ class Trainer:
         optimizer: Optimizer,
         data_loader: DataLoader,
         train_config: TrainConfig,
-        device: str,
+        device: str | torch.device,
     ) -> None:
         self.model = model
         self.optimizer = optimizer
@@ -85,9 +88,7 @@ class Trainer:
         for iter in range(self.train_config.max_steps):
             if iter % self.train_config.eval_interval == 0:
                 losses = self.evaluate()
-                print(
-                    f"step {iter}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}"
-                )
+                logger.info("training_evaluation", step=iter, **losses)
 
             xb, yb = self.data_loader.get_batch("train")
             xb, yb = xb.to(self.device), yb.to(self.device)

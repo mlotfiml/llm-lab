@@ -9,11 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Install CPU dependencies
-        run: |
-          uv venv --python 3.12
-          uv pip install torch --index https://download.pytorch.org/whl/cpu
-          uv pip install jaxtyping numpy tiktoken pyyaml tqdm tensorboard matplotlib pytest ruff
-          uv pip install --no-deps -e .
+        run: uv sync --locked --no-default-groups --group dev --extra cpu
       - name: Lint
         run: uv run --no-sync ruff check .
       - name: Fast tests

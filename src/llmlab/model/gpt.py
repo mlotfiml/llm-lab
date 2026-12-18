@@ -37,27 +37,32 @@ class GPT(nn.Module):
                     f"maximum allowed: {self.position_embedding_table.num_embeddings}"
                 )
             )
-        tok_emb = self.token_embedding_table(idx)  # (B, T, C)
-        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T, C)
+
+        with torch.profiler.record_function("embedding"):
+            tok_emb = self.token_embedding_table(idx)  # (B, T, C)
+            pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T, C)
 
         x = tok_emb + pos_emb  # (B, T, C)
         x, aux = self._blocks_forward(x)
-        x = self.ln_f(x)
-        logits = self.lm_head(x)  # (B, T, vocab_size)
+
+        with torch.profiler.record_function("layernorm+lm_head"):
+            x = self.ln_f(x)
+            logits = self.lm_head(x)  # (B, T, vocab_size)
 
         return logits, aux
 
     def _blocks_forward(self, x: torch.Tensor) -> tuple[torch.Tensor, dict]:
         aux = {}
         for i, block in enumerate(self.blocks):
-            x, temp_aux = block(x)
-            loss_keys = [k for k in temp_aux.keys() if k.endswith("_loss")]
-            other_keys = [k for k in temp_aux.keys() if k not in loss_keys]
-            for k in loss_keys:
-                value = aux.get(k, 0) + temp_aux[k]
-                aux[k] = value
+            with torch.profiler.record_function(f"transformer_block_{i}"):
+                x, temp_aux = block(x)
+                loss_keys = [k for k in temp_aux.keys() if k.endswith("_loss")]
+                other_keys = [k for k in temp_aux.keys() if k not in loss_keys]
+                for k in loss_keys:
+                    value = aux.get(k, 0) + temp_aux[k]
+                    aux[k] = value
 
-            for k in other_keys:
-                aux[f"layer_{i}_{k}"] = temp_aux[k]
+                for k in other_keys:
+                    aux[f"layer_{i}_{k}"] = temp_aux[k]
 
         return x, aux

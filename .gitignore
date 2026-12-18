@@ -21,3 +21,5 @@ checkpoints/
 !/experiments/.gitkeep
 runs/
 events.out.tfevents.*
+
+traces/
