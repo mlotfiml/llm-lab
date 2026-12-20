@@ -18,6 +18,7 @@ def model_config():
         max_seq_len=4,
         ffn="gelu_mlp",
         vocab_size=8,
+        attention_type="fused",
     )
 
 

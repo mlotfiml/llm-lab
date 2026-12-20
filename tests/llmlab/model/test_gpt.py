@@ -30,13 +30,21 @@ def model_config_dict():
         "max_seq_len": sequence_len,
         "ffn": "placeholder",
         "vocab_size": vocab_size,
+        "attention_type": "placeholder",
     }
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_gpt_output_correct(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_gpt_output_correct(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
 
     gpt = GPT(model_config)
@@ -48,9 +56,15 @@ def test_gpt_output_correct(ffn: str, input_data: torch.Tensor, model_config_dic
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_gpt_raises_for_too_long_input(ffn: str, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_gpt_raises_for_too_long_input(
+    ffn: str,
+    attention_type: str,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
 
     gpt = GPT(model_config)
@@ -61,9 +75,16 @@ def test_gpt_raises_for_too_long_input(ffn: str, model_config_dict: dict):
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_gpt_keeps_causality(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_gpt_keeps_causality(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     gpt = GPT(model_config)
     gpt.eval()
@@ -81,9 +102,16 @@ def test_gpt_keeps_causality(ffn: str, input_data: torch.Tensor, model_config_di
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_gpt_aux_works_correctly(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_gpt_aux_works_correctly(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     gpt = GPT(model_config)
     gpt.blocks = ModuleList(

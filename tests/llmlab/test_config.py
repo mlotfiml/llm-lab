@@ -6,6 +6,7 @@ import yaml
 from pydantic import ValidationError
 
 from llmlab.config import DataConfig, ModelConfig, RunConfig, TrainConfig
+from llmlab.data.prepare import CorpusMetadata
 
 
 def _valid_settings() -> dict[str, Any]:
@@ -25,6 +26,8 @@ def _valid_settings() -> dict[str, Any]:
             "dropout": 0.1,
             "max_seq_len": 64,
             "ffn": "gelu_mlp",
+            "attention_type": "fused",
+            "vocab_size": 12,
         },
         "train": {
             "batch_size": 8,
@@ -48,6 +51,8 @@ def test_model_config_rejects_dimension_not_divisible_by_head_count() -> None:
             dropout=0.1,
             max_seq_len=64,
             ffn="gelu_mlp",
+            attention_type="fused",
+            vocab_size=12,
         )
 
 
@@ -69,6 +74,8 @@ def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
                 dropout=0.1,
                 max_seq_len=64,
                 ffn="gelu_mlp",
+                attention_type="fused",
+                vocab_size=12,
             ),
             train=TrainConfig(
                 batch_size=8,
@@ -87,8 +94,20 @@ def test_from_yaml_resolves_data_paths_relative_to_config_file(tmp_path: Path) -
     config_dir.mkdir()
     config_path = config_dir / "tiny.yaml"
     config_path.write_text(yaml.safe_dump(_valid_settings()), encoding="utf-8")
+    output_folder = tmp_path / "prepared" / "tiny"
+    output_folder.mkdir(parents=True)
+    CorpusMetadata(
+        train_token_count=100,
+        val_token_count=10,
+        token_id_dtype="uint16",
+        train_file="train.bin",
+        val_file="val.bin",
+        tokenizer_file="tokenizer.json",
+        vocab_size=17,
+    ).to_json(output_folder / "metadata.json")
 
     config = RunConfig.from_yaml(config_path)
 
     assert config.data.corpus_path.resolve() == tmp_path / "data" / "input.txt"
     assert config.data.output_folder.resolve() == tmp_path / "prepared" / "tiny"
+    assert config.model.vocab_size == 17

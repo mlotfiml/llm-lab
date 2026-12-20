@@ -1,19 +1,19 @@
 .PHONY: setup lint format test test-fast check-gpu
 
 setup:
-	uv sync --all-groups
+	uv sync --all-groups --extra cuda
 
 lint:
-	uv run ruff check .
+	uv run --extra cuda ruff check .
 
 format:
-	uv run ruff format .
+	uv run --extra cuda ruff format .
 
 test:
-	uv run pytest || { status=$$?; [ $$status -eq 5 ]; }
+	uv run --extra cuda pytest || { status=$$?; [ $$status -eq 5 ]; }
 
 test-fast:
-	uv run pytest -m "not gpu and not slow" || { status=$$?; [ $$status -eq 5 ]; }
+	uv run --extra cuda pytest -m "not gpu and not slow" || { status=$$?; [ $$status -eq 5 ]; }
 
 check-gpu:
-	uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+	uv run --extra cuda python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"

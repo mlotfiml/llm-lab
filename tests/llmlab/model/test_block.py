@@ -29,13 +29,18 @@ def model_config_dict():
         "max_seq_len": sequence_len,
         "ffn": "placeholder",
         "vocab_size": 12,
+        "attention_type": "placeholder",
     }
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_block_output_correct(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_block_output_correct(
+    ffn: str, attention_type: str, input_data: torch.Tensor, model_config_dict: dict
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     out, aux = block(input_data)
@@ -44,18 +49,32 @@ def test_block_output_correct(ffn: str, input_data: torch.Tensor, model_config_d
 
 
 @pytest.mark.parametrize("ffn, ffn_class", [("gelu_mlp", GeluMLP), ("swiglu", SwiGLUMLP)])
-def test_registry_selects_right_ffn(ffn: str, ffn_class: type[nn.Module], model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_registry_selects_right_ffn(
+    ffn: str,
+    ffn_class: type[nn.Module],
+    attention_type: str,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     assert isinstance(block.ffwd, ffn_class)
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_residual_branch_is_identity(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_residual_branch_is_identity(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     block.sa_heads = Mock(spec=nn.Module, return_value=torch.zeros_like(input_data))
@@ -70,9 +89,16 @@ def test_residual_branch_is_identity(ffn: str, input_data: torch.Tensor, model_c
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_layer_norms_passed_correctly(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_layer_norms_passed_correctly(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     block.sa_heads = Mock(spec=nn.Module, return_value=torch.zeros_like(input_data))
@@ -92,9 +118,16 @@ def test_layer_norms_passed_correctly(ffn: str, input_data: torch.Tensor, model_
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_aux_gets_returned_by_block(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_aux_gets_returned_by_block(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     block.ffwd = Mock(spec=nn.Module, return_value=(torch.zeros_like(input_data), {"test_loss": 1}))
@@ -105,9 +138,16 @@ def test_aux_gets_returned_by_block(ffn: str, input_data: torch.Tensor, model_co
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_block_keeps_causality(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_block_keeps_causality(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
     block.eval()
@@ -125,9 +165,16 @@ def test_block_keeps_causality(ffn: str, input_data: torch.Tensor, model_config_
 
 
 @pytest.mark.parametrize("ffn", ["gelu_mlp", "swiglu"])
-def test_block_gradients_finite(ffn: str, input_data: torch.Tensor, model_config_dict: dict):
+@pytest.mark.parametrize("attention_type", ["fused", "naive"])
+def test_block_gradients_finite(
+    ffn: str,
+    attention_type: str,
+    input_data: torch.Tensor,
+    model_config_dict: dict,
+):
     local_config = model_config_dict.copy()
     local_config["ffn"] = ffn
+    local_config["attention_type"] = attention_type
     model_config = ModelConfig.model_validate(local_config)
     block = Block(model_config)
 

@@ -20,6 +20,7 @@ cpu = ["torch==2.11.0"]
 cuda = ["torch==2.11.0"]
 
 [dependency-groups]
+cuda-dev = ["llmlab[cuda]"]
 dev = ["pre-commit==4.7.0", "pytest==9.2.0", "ruff==0.17.4"]
 hf = [
     "datasets==5.1.0",
@@ -35,7 +36,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv]
-default-groups = ["dev", "hf", "finetune"]
+default-groups = ["cuda-dev", "dev", "hf", "finetune"]
 conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 
 [tool.uv.sources]
