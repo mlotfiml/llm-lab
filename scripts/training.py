@@ -4,15 +4,17 @@ import structlog
 import torch
 
 from llmlab.config import DataConfig, RunConfig
+from llmlab.data.char_tokenizer import CharacterTokenizer
 from llmlab.data.data_loader import DataLoader
 from llmlab.data.prepare import prepare_data
+from llmlab.generate import generate
 from llmlab.model.gpt import GPT
 from llmlab.train.optim import build_optimizer
 from llmlab.train.trainer import Trainer
 
 logger = structlog.get_logger(__name__)
 
-data_config = DataConfig.from_yaml(Path("configs/tinyshakespeare-char.yaml"))
+data_config = DataConfig.from_yaml(Path("configs/tinyshakespeare-char-large.yaml"))
 
 metadata_path, corpus_metadata = prepare_data(
     corpus_path=str(data_config.corpus_path),
@@ -20,7 +22,7 @@ metadata_path, corpus_metadata = prepare_data(
     output_folder=data_config.output_folder,
 )
 
-run_config = RunConfig.from_yaml(Path("configs/tinyshakespeare-char.yaml"))
+run_config = RunConfig.from_yaml(Path("configs/tinyshakespeare-char-large.yaml"))
 
 data_loader = DataLoader(
     metadata_path,
@@ -44,3 +46,17 @@ trainer = Trainer(model, optimizer, data_loader, run_config.train, device)
 logger.info("Training starting")
 trainer.train()
 logger.info("Training finished.")
+
+
+logger.info("Generating")
+
+tokenizer = CharacterTokenizer.from_json(metadata_path.parent / "tokenizer.json")
+
+context = torch.zeros((1, 1), dtype=torch.long, device=device)
+print(
+    tokenizer.decode(
+        generate(
+            model=model, idx=context, max_new_tokens=2000, max_seq_len=run_config.model.max_seq_len
+        )[0].tolist()
+    )
+)

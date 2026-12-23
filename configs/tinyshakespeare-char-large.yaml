@@ -1,0 +1,35 @@
+# Larger Tiny Shakespeare character-level run.
+# Karpathy-style model dimensions, with a conservative fp32 batch size for a 6 GB GPU.
+data:
+  corpus_path: ../data/input.txt
+  output_folder: ../data/20261125_testing
+  train_pct: 0.9
+  seq_len: 256
+
+model:
+  d_model: 384
+  d_ff: 1536
+  n_head: 6
+  n_layer: 6
+  dropout: 0.2
+  max_seq_len: 256
+  ffn: gelu_mlp
+  attention_type: fused
+
+train:
+  # Karpathy's reference uses 64. Start at 16 on the 6 GB laptop GPU in fp32.
+  batch_size: 64
+  max_steps: 5000
+  eval_interval: 500
+  eval_iters: 200
+  learning_rate: 0.0003
+
+generation:
+  strategy: sample
+  temperature: 1.0
+  top_k: null
+  top_p: null
+  max_new_tokens: 500
+
+random_seed: 19880706
+device: auto

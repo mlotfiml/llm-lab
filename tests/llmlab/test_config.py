@@ -5,7 +5,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from llmlab.config import DataConfig, ModelConfig, RunConfig, TrainConfig
+from llmlab.config import DataConfig, GenerationConfig, ModelConfig, RunConfig, TrainConfig
 from llmlab.data.prepare import CorpusMetadata
 
 
@@ -35,6 +35,13 @@ def _valid_settings() -> dict[str, Any]:
             "eval_interval": 50,
             "eval_iters": 5,
             "learning_rate": 1e-3,
+        },
+        "generation": {
+            "strategy": "sample",
+            "temperature": 1.0,
+            "top_k": None,
+            "top_p": None,
+            "max_new_tokens": 16,
         },
         "random_seed": 123,
     }
@@ -84,6 +91,7 @@ def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
                 eval_iters=5,
                 learning_rate=1e-3,
             ),
+            generation=GenerationConfig(max_new_tokens=16),
             random_seed=123,
         )
 

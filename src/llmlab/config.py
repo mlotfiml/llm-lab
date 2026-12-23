@@ -12,6 +12,8 @@ FFNType = Literal["gelu_mlp", "swiglu"]
 
 ATTNType = Literal["naive", "fused", "pytorch"]
 
+GenerationStrategy = Literal["greedy", "sample"]
+
 
 class DataConfig(BaseModel):
     corpus_path: Path  # can we have Path in a basemodel?
@@ -65,10 +67,19 @@ class TrainConfig(BaseModel):
     learning_rate: float = Field(gt=0.0)
 
 
+class GenerationConfig(BaseModel):
+    temperature: float | None = Field(default=None, gt=0)
+    top_k: int | None = Field(default=None, gt=0)
+    top_p: float | None = Field(default=None, gt=0, le=1.0)
+    max_new_tokens: int = Field(gt=0)
+    strategy: GenerationStrategy = Field(default="sample")
+
+
 class RunConfig(BaseModel):
     data: DataConfig
     model: ModelConfig
     train: TrainConfig
+    generation: GenerationConfig
 
     random_seed: int
     device: Literal["auto", "cpu", "cuda"] = "auto"
