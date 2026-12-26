@@ -4,8 +4,8 @@ import pytest
 import torch
 from torch import nn
 
-from llmlab.config import ModelConfig, TrainConfig
-from llmlab.generate import generate
+from llmlab.config import GenerationConfig, GenerationStrategy, ModelConfig, TrainConfig
+from llmlab.generate import apply_top_k_filtering, apply_top_p_filtering, generate
 
 
 @pytest.fixture
@@ -20,6 +20,22 @@ def model_config():
         ffn="gelu_mlp",
         vocab_size=8,
         attention_type="fused",
+    )
+
+
+def generation_config(
+    temperature=None,
+    top_k=None,
+    top_p=None,
+    max_new_tokens=10,
+    strategy: GenerationStrategy = "greedy",
+):
+    return GenerationConfig(
+        temperature=temperature,
+        top_k=top_k,
+        top_p=top_p,
+        max_new_tokens=max_new_tokens,
+        strategy=strategy,
     )
 
 
@@ -55,7 +71,10 @@ def mock_gpt(model_config):
 def test_generates_requested_length(mock_gpt, model_config):
     context = torch.zeros((1, 1), dtype=torch.long)
     output = generate(
-        mock_gpt, idx=context, max_new_tokens=20, max_seq_len=model_config.max_seq_len
+        mock_gpt,
+        idx=context,
+        generation_config=generation_config(max_new_tokens=20),
+        max_seq_len=model_config.max_seq_len,
     )
 
     assert output.shape == (1, 21)
@@ -63,7 +82,10 @@ def test_generates_requested_length(mock_gpt, model_config):
 
 def test_all_generated_tokens_are_zero(mock_gpt, model_config):
     context = torch.ones((1, 3), dtype=torch.long)
-    output = generate(mock_gpt, idx=context, max_new_tokens=3, max_seq_len=model_config.max_seq_len)
+    config = generation_config(max_new_tokens=3)
+    output = generate(
+        mock_gpt, idx=context, generation_config=config, max_seq_len=model_config.max_seq_len
+    )
 
     torch.testing.assert_close(
         output, torch.cat([context, torch.zeros(size=(1, 3), dtype=torch.long)], dim=1)
@@ -74,7 +96,10 @@ def test_long_prompt_gets_cropped(mock_gpt, model_config):
     context = torch.arange(0, model_config.max_seq_len + 4, dtype=torch.long).reshape(
         -1, model_config.max_seq_len + 4
     )
-    _ = generate(mock_gpt, idx=context, max_new_tokens=3, max_seq_len=model_config.max_seq_len)
+    config = generation_config(max_new_tokens=3)
+    _ = generate(
+        mock_gpt, idx=context, generation_config=config, max_seq_len=model_config.max_seq_len
+    )
 
     expected_contexts = [
         torch.cat(
@@ -85,3 +110,32 @@ def test_long_prompt_gets_cropped(mock_gpt, model_config):
     ]
     for actual, expected in zip(mock_gpt.saved_inputs, expected_contexts, strict=False):
         torch.testing.assert_close(actual, expected)
+
+
+def test_top_k_filtering_keeps_k_logits():
+    logits = torch.Tensor([[3, 2, 1], [1, 6, 4]])
+
+    filtered_logits = apply_top_k_filtering(2, logits)
+
+    expected = torch.Tensor([[3, 2, -torch.inf], [-torch.inf, 6, 4]])
+
+    torch.testing.assert_close(filtered_logits, expected)
+
+
+@pytest.mark.parametrize(
+    "top_p,logits,expected",
+    [
+        (0.9, [[0.91, 0.049, 0.05]], [[False, True, True]]),
+        (0.9, [[0.45, 0.45, 0.1]], [[False, False, True]]),
+    ],
+)
+def test_top_p_filtering_keeps_distribution_just_above_p(top_p, logits, expected):
+    logits_tensor = torch.log(torch.Tensor(logits))
+    mask = torch.tensor(expected, dtype=torch.bool)
+
+    expected_tensor = torch.masked_fill(logits_tensor, mask=mask, value=-torch.inf)
+
+    actual = apply_top_p_filtering(top_p, logits_tensor)
+
+    print(actual)
+    torch.testing.assert_close(actual, expected_tensor)
