@@ -113,3 +113,7 @@ class RunConfig(BaseModel):
         config = cls.model_validate(raw_settings)
 
         return config
+
+    def to_yaml(self, path: Path) -> None:
+        with open(path, "w") as f:
+            yaml.safe_dump(self.model_dump(mode="json"), f)

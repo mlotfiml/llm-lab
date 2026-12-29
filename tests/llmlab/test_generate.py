@@ -1,9 +1,11 @@
 from math import inf
+from unittest.mock import Mock
 
 import pytest
 import torch
 from torch import nn
 
+import llmlab.generate as generate_module
 from llmlab.config import GenerationConfig, GenerationStrategy, ModelConfig, TrainConfig
 from llmlab.generate import apply_top_k_filtering, apply_top_p_filtering, generate
 
@@ -139,3 +141,38 @@ def test_top_p_filtering_keeps_distribution_just_above_p(top_p, logits, expected
 
     print(actual)
     torch.testing.assert_close(actual, expected_tensor)
+
+
+@pytest.mark.parametrize("strategy", ["greedy", "sample"])
+def test_greedy_vs_sample_strategy_calls(monkeypatch, strategy, mock_gpt):
+    greedy_mock = Mock(return_value=torch.zeros((1, 1), dtype=torch.long))
+    sample_mock = Mock(return_value=torch.zeros((1, 1), dtype=torch.long))
+
+    monkeypatch.setattr(generate_module, "greedy", greedy_mock)
+    monkeypatch.setattr(generate_module, "sample", sample_mock)
+
+    config = generation_config(strategy=strategy)
+    generate_module.generate(
+        mock_gpt,
+        idx=torch.tensor(
+            [
+                [
+                    1,
+                ]
+            ],
+            dtype=torch.long,
+        ),
+        generation_config=config,
+        max_seq_len=3,
+    )
+
+    if strategy == "greedy":
+        greedy_mock.assert_called()
+        assert greedy_mock.call_count == config.max_new_tokens
+        sample_mock.assert_not_called()
+    elif strategy == "sample":
+        sample_mock.assert_called()
+        assert sample_mock.call_count == config.max_new_tokens
+        greedy_mock.assert_not_called()
+    else:
+        raise ValueError("Unknown strategy.")

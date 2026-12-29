@@ -14,7 +14,7 @@ from llmlab.train.trainer import Trainer
 
 logger = structlog.get_logger(__name__)
 
-data_config = DataConfig.from_yaml(Path("configs/tinyshakespeare-char-large.yaml"))
+data_config = DataConfig.from_yaml(Path("configs/tinyshakespeare-char.yaml"))
 
 metadata_path, corpus_metadata = prepare_data(
     corpus_path=str(data_config.corpus_path),
@@ -22,7 +22,7 @@ metadata_path, corpus_metadata = prepare_data(
     output_folder=data_config.output_folder,
 )
 
-run_config = RunConfig.from_yaml(Path("configs/tinyshakespeare-char-large.yaml"))
+run_config = RunConfig.from_yaml(Path("configs/tinyshakespeare-char.yaml"))
 
 data_loader = DataLoader(
     metadata_path,
@@ -56,7 +56,10 @@ context = torch.zeros((1, 1), dtype=torch.long, device=device)
 print(
     tokenizer.decode(
         generate(
-            model=model, idx=context, max_new_tokens=2000, max_seq_len=run_config.model.max_seq_len
+            model=model,
+            idx=context,
+            generation_config=run_config.generation,
+            max_seq_len=run_config.model.max_seq_len,
         )[0].tolist()
     )
 )

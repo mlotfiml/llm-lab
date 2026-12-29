@@ -1,3 +1,5 @@
+from math import inf
+
 import structlog
 import torch
 from torch.nn.functional import cross_entropy
@@ -25,6 +27,21 @@ class Trainer:
         self.data_loader = data_loader
         self.train_config = train_config
         self.device = device
+
+        self._completed_steps: int = 0
+        self._best_val_loss: float | None = None
+        self.evaluations_without_improvement = -1
+
+    @property
+    def completed_steps(self):
+        return self._completed_steps
+
+    @property
+    def best_val_loss(self):
+        if self._best_val_loss is not None:
+            return self._best_val_loss
+        else:
+            return inf
 
     def _compute_loss(
         self, logits: torch.Tensor, targets: torch.Tensor, aux: dict
@@ -88,8 +105,12 @@ class Trainer:
         for iter in range(self.train_config.max_steps):
             if iter % self.train_config.eval_interval == 0:
                 losses = self.evaluate()
+                if losses["val"].item() < self.best_val_loss:
+                    self._best_val_loss = losses["val"].item()
+
                 logger.info("training_evaluation", step=iter, **losses)
 
             xb, yb = self.data_loader.get_batch("train")
             xb, yb = xb.to(self.device), yb.to(self.device)
             self._train_step(xb, yb)
+            self._completed_steps += 1
