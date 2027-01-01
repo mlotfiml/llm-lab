@@ -23,13 +23,16 @@ train:
   eval_interval: 500
   eval_iters: 200
   learning_rate: 0.0003
+  checkpoint_retention_count: 3
+  early_stopping_patience: null
+  early_stopping_min_improvement: null
 
 generation:
   strategy: sample
-  temperature: 1.0
+  temperature: 1.1
   top_k: null
-  top_p: null
-  max_new_tokens: 500
+  top_p: 0.9
+  max_new_tokens: 2500
 
 random_seed: 19880706
 device: auto

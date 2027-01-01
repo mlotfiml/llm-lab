@@ -35,6 +35,9 @@ def _valid_settings() -> dict[str, Any]:
             "eval_interval": 50,
             "eval_iters": 5,
             "learning_rate": 1e-3,
+            "checkpoint_retention_count": 3,
+            "early_stopping_patience": None,
+            "early_stopping_min_improvement": None,
         },
         "generation": {
             "strategy": "sample",
@@ -61,6 +64,21 @@ def test_model_config_rejects_dimension_not_divisible_by_head_count() -> None:
             attention_type="fused",
             vocab_size=12,
         )
+
+
+def test_train_config_checkpoint_settings_default_to_none() -> None:
+    """Checkpoint retention and early stopping are opt-in training settings."""
+    config = TrainConfig(
+        batch_size=8,
+        max_steps=100,
+        eval_interval=50,
+        eval_iters=5,
+        learning_rate=1e-3,
+    )
+
+    assert config.checkpoint_retention_count is None
+    assert config.early_stopping_patience is None
+    assert config.early_stopping_min_improvement is None
 
 
 def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
@@ -90,6 +108,9 @@ def test_run_config_rejects_sequence_longer_than_model_capacity() -> None:
                 eval_interval=50,
                 eval_iters=5,
                 learning_rate=1e-3,
+                checkpoint_retention_count=3,
+                early_stopping_patience=None,
+                early_stopping_min_improvement=None,
             ),
             generation=GenerationConfig(max_new_tokens=16),
             random_seed=123,

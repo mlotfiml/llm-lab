@@ -31,7 +31,14 @@ logger.info("device_selected", device=device)
 
 model = GPT(run_config.model).to(device)
 optimizer = build_optimizer(model, run_config.train)
-trainer = Trainer(model, optimizer, data_loader, run_config.train, device)
+trainer = Trainer(
+    model,
+    optimizer,
+    data_loader,
+    run_config.train,
+    device,
+    experiment_folder=Path("benchmarks"),
+)
 
 # warm up first; do not time these steps
 torch.cuda.synchronize()

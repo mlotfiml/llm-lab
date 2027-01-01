@@ -56,7 +56,14 @@ def main():
     if args.compile:
         model = torch.compile(model)
     optimizer: AdamW = build_optimizer(model, run_config.train)
-    trainer = Trainer(model, optimizer, data_loader, run_config.train, device)
+    trainer = Trainer(
+        model,
+        optimizer,
+        data_loader,
+        run_config.train,
+        device,
+        experiment_folder=Path(args.trace_dir),
+    )
 
     def fn():
         if args.preload_mode == "device":

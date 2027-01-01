@@ -1,4 +1,6 @@
 from math import inf
+from pathlib import Path
+from typing import Literal
 
 import structlog
 import torch
@@ -9,8 +11,12 @@ from llmlab.config import TrainConfig
 from llmlab.data.data_loader import DataLoader
 from llmlab.data.prepare import SPLITS, Split
 from llmlab.model.gpt import GPT
+from llmlab.train.checkpoint import save_checkpoint
 
 logger = structlog.get_logger(__name__)
+
+TrainerStateFields = Literal["completed_steps", "best_val_loss", "evaluations_without_improvement"]
+TRAINER_FIELDS = {"completed_steps", "best_val_loss", "evaluations_without_improvement"}
 
 
 class Trainer:
@@ -21,16 +27,18 @@ class Trainer:
         data_loader: DataLoader,
         train_config: TrainConfig,
         device: str | torch.device,
+        experiment_folder: Path,
     ) -> None:
         self.model = model
         self.optimizer = optimizer
         self.data_loader = data_loader
         self.train_config = train_config
         self.device = device
+        self.experiment_folder = experiment_folder
 
         self._completed_steps: int = 0
         self._best_val_loss: float | None = None
-        self.evaluations_without_improvement = -1
+        self._evaluations_without_improvement = -1
 
     @property
     def completed_steps(self):
@@ -42,6 +50,23 @@ class Trainer:
             return self._best_val_loss
         else:
             return inf
+
+    def load_state_dict(self, state_dict: dict[TrainerStateFields, float | int]) -> None:
+        missing_fields = TRAINER_FIELDS - state_dict.keys()
+        if missing_fields:
+            logger.error("incomplete_trainer_state", missing=missing_fields)
+            raise ValueError(f"Incomplete state dict. Missing fields {missing_fields}.")
+
+        self._completed_steps = int(state_dict["completed_steps"])
+        self._best_val_loss = state_dict["best_val_loss"]
+        self._evaluations_without_improvement = state_dict["evaluations_without_improvement"]
+
+    def state_dict(self) -> dict[TrainerStateFields, float | int]:
+        return {
+            "completed_steps": self.completed_steps,
+            "best_val_loss": self.best_val_loss,
+            "evaluations_without_improvement": self._evaluations_without_improvement,
+        }
 
     def _compute_loss(
         self, logits: torch.Tensor, targets: torch.Tensor, aux: dict
@@ -102,15 +127,21 @@ class Trainer:
 
     def train(self) -> None:
         self.model.train()
-        for iter in range(self.train_config.max_steps):
-            if iter % self.train_config.eval_interval == 0:
-                losses = self.evaluate()
-                if losses["val"].item() < self.best_val_loss:
-                    self._best_val_loss = losses["val"].item()
-
-                logger.info("training_evaluation", step=iter, **losses)
-
+        for _ in range(self.completed_steps, self.train_config.max_steps):
             xb, yb = self.data_loader.get_batch("train")
             xb, yb = xb.to(self.device), yb.to(self.device)
             self._train_step(xb, yb)
             self._completed_steps += 1
+
+            if self._completed_steps % self.train_config.eval_interval == 0:
+                losses = self.evaluate()
+                if losses["val"].item() < self.best_val_loss:
+                    self._best_val_loss = losses["val"].item()
+                logger.info("training_evaluation", step=self.completed_steps, **losses)
+
+                float_losses: dict[Split, float] = {
+                    split: loss_tensor.item() for split, loss_tensor in losses.items()
+                }
+                save_checkpoint(
+                    self.model, self, current_folder=self.experiment_folder, losses=float_losses
+                )

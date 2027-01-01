@@ -21,6 +21,9 @@ train:
   eval_interval: 500
   eval_iters: 200
   learning_rate: 0.0003
+  checkpoint_retention_count: 3
+  early_stopping_patience: null
+  early_stopping_min_improvement: null
 
 generation:
   strategy: sample

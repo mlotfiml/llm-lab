@@ -44,7 +44,14 @@ def generation_config(
 @pytest.fixture
 def train_config():
     return TrainConfig(
-        batch_size=1, max_steps=100, eval_interval=200, eval_iters=10, learning_rate=0.01
+        batch_size=1,
+        max_steps=100,
+        eval_interval=200,
+        eval_iters=10,
+        learning_rate=0.01,
+        checkpoint_retention_count=3,
+        early_stopping_patience=None,
+        early_stopping_min_improvement=None,
     )
 
 

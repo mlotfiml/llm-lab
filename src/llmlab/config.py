@@ -66,6 +66,10 @@ class TrainConfig(BaseModel):
     eval_iters: int = Field(gt=0)
     learning_rate: float = Field(gt=0.0)
 
+    checkpoint_retention_count: int | None = Field(default=None, gt=0)
+    early_stopping_patience: int | None = Field(default=None, gt=0)
+    early_stopping_min_improvement: float | None = Field(default=None, gt=0.0)
+
 
 class GenerationConfig(BaseModel):
     temperature: float | None = Field(default=None, gt=0)
@@ -115,5 +119,9 @@ class RunConfig(BaseModel):
         return config
 
     def to_yaml(self, path: Path) -> None:
+        conf_dict = self.model_dump()
+        for subconfig_name, field_names in RELATIVE_FOLDER_FIELDS.items():
+            for field in field_names:
+                conf_dict[subconfig_name][field] = str(conf_dict[subconfig_name][field].resolve())
         with open(path, "w") as f:
-            yaml.safe_dump(self.model_dump(mode="json"), f)
+            yaml.safe_dump(conf_dict, f)

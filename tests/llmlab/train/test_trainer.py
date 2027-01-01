@@ -25,7 +25,14 @@ def model_config():
 @pytest.fixture
 def train_config():
     return TrainConfig(
-        batch_size=1, max_steps=100, eval_interval=200, eval_iters=10, learning_rate=0.01
+        batch_size=1,
+        max_steps=100,
+        eval_interval=200,
+        eval_iters=10,
+        learning_rate=0.01,
+        checkpoint_retention_count=3,
+        early_stopping_patience=None,
+        early_stopping_min_improvement=None,
     )
 
 
@@ -56,14 +63,24 @@ def data_loader(training_data):
         def get_batch(self, split):
             return training_data
 
+        def state_dict(self):
+            return {}
+
     return FakeDataLoader()
 
 
 @pytest.fixture
-def trainer(data_loader, train_config, gpt):
+def trainer(data_loader, train_config, gpt, tmp_path):
     optimizer = AdamW(params=gpt.parameters(), lr=train_config.learning_rate)
 
-    trainer = Trainer(gpt, optimizer, data_loader, train_config, device="cpu")
+    trainer = Trainer(
+        gpt,
+        optimizer,
+        data_loader,
+        train_config,
+        device="cpu",
+        experiment_folder=tmp_path,
+    )
     return trainer
 
 
